@@ -1,0 +1,520 @@
+### VoiceScript API - Comprehensive HTTP Documentation
+### Compatible with VS Code REST Client & IntelliJ/WebStorm HTTP Client
+### Environment Settings: http-client.env.json
+###
+### Usage Instructions:
+###   1. Choose your environment (e.g. development)
+###   2. Execute "Login" to automatically capture authentication variables
+###   3. Token variable (auth_token) is shared dynamically across all requests
+###   4. Use specific entity IDs (e.g. {{user_id}}, {{job_id}}) to test detail views
+###
+### Base URL  : {{base_url}}
+### API Prefix: /api
+###
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SYSTEM / HEALTH
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### Health Check
+# @name healthCheck
+# Verifies that the Express API is running normally.
+#
+# Responses:
+#   200 OK - Server is online and healthy ("OK")
+GET {{base_url}}/api/health
+Accept: text/plain
+
+###
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# AUTHENTICATION
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### Login
+# @name login
+# Authenticates a user using email and password.
+# On success, automatically registers `auth_token` and `refresh_token` in global state.
+#
+# Body:
+#   email     (string, required) - Valid user email
+#   password  (string, required) - Password corresponding to account
+#
+# Responses:
+#   200 OK - Successful login, returns tokens inside data object
+#   401    - Invalid credentials
+POST {{base_url}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "superadmin@gmail.com",
+  "password": "12345678"
+}
+
+> {%
+  client.test("Login successful", function() {
+    client.assert(response.status === 200, "Response status should be 200 OK");
+    client.assert(response.body.data.accessToken !== undefined, "Access Token should be returned");
+  });
+  if (response.status === 200) {
+    client.global.set("auth_token", response.body.data.accessToken);
+    client.global.set("refresh_token", response.body.data.refreshToken);
+  }
+%}
+
+###
+
+### Refresh Access Token
+# @name refreshToken
+# Generates a new 15-minute Access Token using a valid 7-day Refresh Token.
+#
+# Body:
+#   refreshToken (string, required) - Current valid refresh token
+#
+# Responses:
+#   200 OK - Returns a brand-new access token
+#   401    - Refresh token expired, revoked or invalid
+POST {{base_url}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh_token}}"
+}
+
+> {%
+  client.test("Token refreshed successfully", function() {
+    client.assert(response.status === 200, "Response status should be 200 OK");
+    client.assert(response.body.accessToken !== undefined, "New access token should be provided");
+  });
+  if (response.status === 200) {
+    client.global.set("auth_token", response.body.accessToken);
+  }
+%}
+
+###
+
+### Logout User
+# @name logout
+# Revokes the provided Refresh Token, logging the user out.
+#
+# Body:
+#   refreshToken (string, required) - Token to be revoked
+#
+# Responses:
+#   200 OK - Logout successful
+#   401    - Invalid/already revoked refresh token
+POST {{base_url}}/api/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refresh_token}}"
+}
+
+###
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# USERS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### List All Users
+# @name getAllUsers
+# Retrieves a list of all registered users. Optional filters by role or location.
+#
+# Query Params (optional):
+#   role     (enum)   - Filter by ADMIN | EDITOR | REPORTER
+#   location (string) - Filter by user location string
+#
+# Responses:
+#   200 OK - Returns array of users in `data`
+GET {{base_url}}/api/users?role=REPORTER&location=Jakarta
+Accept: application/json
+
+###
+
+### Get User by ID
+# @name getUserById
+# Retrieves details for a specific user using their UUID.
+#
+# Path Params:
+#   id (UUID, required) - The user's UUID
+#
+# Responses:
+#   200 OK - Returns user details in `data`
+#   404    - User not found
+GET {{base_url}}/api/users/{{user_id}}
+Accept: application/json
+
+###
+
+### Create New User
+# @name createUser
+# Registers a new user. Does not require authentication.
+#
+# Body:
+#   name     (string, required) - Full name of the user
+#   email    (string, required) - Unique email address
+#   password (string, required) - Strong password (min 8 chars)
+#   location (string, required) - User's primary location/city
+#   role     (enum, required)   - One of: ADMIN | EDITOR | REPORTER
+#
+# Responses:
+#   201 Created - Returns the newly registered user object
+#   400         - Validation failed (missing properties, bad formats)
+#   409         - Email already exists
+POST {{base_url}}/api/users
+Content-Type: application/json
+
+{
+  "name": "Jane Doe",
+  "email": "janedoe@example.com",
+  "password": "supersecurepassword123",
+  "location": "Jakarta, Indonesia",
+  "role": "REPORTER"
+}
+
+> {%
+  client.test("User created", function() {
+    client.assert(response.status === 201, "Expected 210 Created status");
+  });
+  if (response.status === 201 && response.body.data) {
+    client.global.set("user_id", response.body.data.id);
+  }
+%}
+
+###
+
+### Update User
+# @name updateUser
+# Modifies user credentials, role, or location. All body fields are optional.
+#
+# Path Params:
+#   id (UUID, required) - User to modify
+#
+# Body (all optional):
+#   name, email, password, location, role
+#
+# Responses:
+#   200 OK - Returns updated user details
+#   404    - User not found
+PATCH {{base_url}}/api/users/{{user_id}}
+Content-Type: application/json
+
+{
+  "name": "Jane Doe Updated",
+  "location": "Surabaya, Indonesia"
+}
+
+###
+
+### Delete User
+# @name deleteUser
+# Permanently removes a user from the database.
+#
+# Path Params:
+#   id (UUID, required) - User UUID
+#
+# Responses:
+#   200 OK - Confirms deletion
+#   404    - User not found
+DELETE {{base_url}}/api/users/{{user_id}}
+
+###
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# JOBS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### List All Jobs [🔒 Auth Required]
+# @name getAllJobs
+# Retrieves all transcription jobs available. For reporters or editors,
+# results are dynamically scoped to their own jobs or location if restrictions apply.
+#
+# Responses:
+#   200 OK - List of jobs
+#   401    - Unauthorized (no or invalid token)
+GET {{base_url}}/api/jobs
+Accept: application/json
+Authorization: Bearer {{auth_token}}
+
+###
+
+### Get Job by ID
+# @name getJobById
+# Fetches details for a single transcription job.
+#
+# Path Params:
+#   id (UUID, required) - Job UUID
+#
+# Responses:
+#   200 OK - Returns job object
+#   404    - Job not found
+GET {{base_url}}/api/jobs/{{job_id}}
+Accept: application/json
+
+###
+
+### Create New Job
+# @name createJob
+# Creates a transcription job posting.
+#
+# Body:
+#   caseName        (string, required)  - Description or name of the court case/recording
+#   duration        (number, required)  - Length of the recording in seconds (must be >= 0)
+#   location        (string, required)  - Physical location/courtroom associated with the job
+#   reporterPayment (number, required)  - Budget in cents/dollars for the transcription phase (must be >= 0)
+#   editorPayment   (number, required)  - Budget in cents/dollars for the editorial phase (must be >= 0)
+#   status          (enum, optional)    - NEW | ASSIGNED | TRANSCRIBED | REVIEWED | COMPLETED (default: NEW)
+#   reporterId      (string, optional)  - UUID of reporter to assign
+#   editorId        (string, optional)  - UUID of editor to assign
+#   isRemote        (boolean, optional) - Whether the job can be performed remotely (default: false)
+#
+# Responses:
+#   201 Created - Created job representation
+#   400         - Input validation failures
+POST {{base_url}}/api/jobs
+Content-Type: application/json
+
+{
+  "caseName": "Case Beta - Transcription Request",
+  "duration": 1800,
+  "location": "Jakarta District Court Room 4",
+  "reporterPayment": 15000,
+  "editorPayment": 10000,
+  "status": "NEW",
+  "isRemote": false
+}
+
+> {%
+  client.test("Job created successfully", function() {
+    client.assert(response.status === 201, "Expected 201 status");
+  });
+  if (response.status === 201 && response.body.data) {
+    client.global.set("job_id", response.body.data.id);
+  }
+%}
+
+###
+
+### Update Job
+# @name updateJob
+# Updates fields on a transcription job. Fully supports Idempotency checks.
+#
+# Path Params:
+#   id (UUID, required) - Job UUID
+#
+# Headers (optional):
+#   Idempotency-Key (string) - Unique UUID/hash to avoid double-processing updates
+#
+# Body (all optional):
+#   caseName, duration, location, reporterPayment, editorPayment, status, reporterId, editorId, isRemote, idempotencyKey
+#
+# Responses:
+#   200 OK - Updated job object
+#   404    - Job not found
+PATCH {{base_url}}/api/jobs/{{job_id}}
+Content-Type: application/json
+Authorization: Bearer {{auth_token}}
+Idempotency-Key: job-update-idempotency-key-123
+
+{
+  "status": "ASSIGNED",
+  "reporterId": "{{user_id}}"
+}
+
+###
+
+### Upload Job Audio
+# @name uploadJobAudio
+# Uploads the primary audio file associated with a job. Use multipart/form-data.
+#
+# Path Params:
+#   id (UUID, required) - Job UUID
+#
+# Multipart Form Body:
+#   audio (file, required) - The binary audio file (.mp3, .wav, etc.)
+#
+# Responses:
+#   200 OK - Audio uploaded, returns job details updated with `audioUrl`
+#   400    - No audio file provided or invalid job ID
+POST {{base_url}}/api/jobs/{{job_id}}/audio
+Content-Type: multipart/form-data; boundary=boundary
+
+--boundary
+Content-Disposition: form-data; name="audio"; filename="sample_audio.mp3"
+Content-Type: audio/mpeg
+
+< ./uploads/sample_audio.mp3
+--boundary--
+
+###
+
+### Delete Job
+# @name deleteJob
+# Permanently removes a job from the system.
+#
+# Path Params:
+#   id (UUID, required) - Job UUID
+#
+# Responses:
+#   200 OK - Confirms deletion
+#   404    - Job not found
+DELETE {{base_url}}/api/jobs/{{job_id}}
+
+###
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SUBMISSIONS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### List All Submissions [🔒 Auth Required]
+# @name getAllSubmissions
+# Returns a list of all submissions. Access is restricted by user roles and location context.
+#
+# Responses:
+#   200 OK - Retrieves list of submission entities
+#   401    - Unauthorized
+GET {{base_url}}/api/submissions
+Accept: application/json
+Authorization: Bearer {{auth_token}}
+
+###
+
+### Get Submissions by Job ID
+# @name getSubmissionsByJob
+# Retrieves submissions associated with a specific job ID.
+#
+# Path Params:
+#   jobId (UUID, required) - The Job's UUID
+#
+# Responses:
+#   200 OK - Retrieves list of submissions for that job
+GET {{base_url}}/api/submissions/job/{{job_id}}
+Accept: application/json
+
+###
+
+### Create Submission
+# @name createSubmission
+# Creates a draft submission for a specific job.
+#
+# Body:
+#   jobId          (UUID, required) - Associated Job UUID
+#   submittedById  (UUID, required) - UUID of the user making the submission (Reporter/Editor)
+#   reviewedById   (UUID, optional) - UUID of the user reviewing (Admin/Editor)
+#   notes          (string, optional) - Submission commentary/description
+#   status         (enum, optional) - PENDING | APPROVED | REJECTED (default: PENDING)
+#
+# Responses:
+#   201 Created - Submission created successfully
+#   400         - Validation failed
+POST {{base_url}}/api/submissions
+Content-Type: application/json
+
+{
+  "jobId": "{{job_id}}",
+  "submittedById": "{{user_id}}",
+  "notes": "Draft transcript submission.",
+  "status": "PENDING"
+}
+
+> {%
+  client.test("Submission created successfully", function() {
+    client.assert(response.status === 201, "Expected 201 status");
+  });
+  if (response.status === 201 && response.body.data) {
+    client.global.set("submission_id", response.body.data.id);
+  }
+%}
+
+###
+
+### Upload Submission Document [🔒 Auth Required]
+# @name uploadSubmissionDocument
+# Uploads a document/transcript file (.pdf, .docx, .txt) associated with the submission.
+#
+# Path Params:
+#   id (UUID, required) - Submission UUID
+#
+# Multipart Form Body:
+#   document (file, required) - Binary document file to upload
+#
+# Responses:
+#   200 OK - Upload successful, returns submission details with `documentUrl`
+#   400    - No file provided
+POST {{base_url}}/api/submissions/{{submission_id}}/document
+Content-Type: multipart/form-data; boundary=boundary
+Authorization: Bearer {{auth_token}}
+
+--boundary
+Content-Disposition: form-data; name="document"; filename="transcript.txt"
+Content-Type: text/plain
+
+Here is the transcribed text file.
+--boundary--
+
+###
+
+### Update Submission [🔒 Auth Required]
+# @name updateSubmission
+# Partially updates a submission's status or notes. Supports Idempotency checking.
+#
+# Path Params:
+#   id (UUID, required) - Submission UUID
+#
+# Body (all optional):
+#   reviewedById (UUID)             - Reviewer user UUID
+#   notes        (string)           - Explanatory notes
+#   status       (enum)             - PENDING | APPROVED | REJECTED
+#   idempotencyKey (string)         - Key to guarantee idempotency
+#
+# Responses:
+#   200 OK - Updated submission object
+#   400    - Invalid payload
+#   404    - Submission not found
+PATCH {{base_url}}/api/submissions/{{submission_id}}
+Content-Type: application/json
+Authorization: Bearer {{auth_token}}
+
+{
+  "status": "APPROVED",
+  "notes": "Reviewed and approved transcript document."
+}
+
+###
+
+### Delete Submission [🔒 Auth Required]
+# @name deleteSubmission
+# Removes a submission record permanently.
+#
+# Path Params:
+#   id (UUID, required) - Submission UUID
+#
+# Responses:
+#   200 OK - Deletion confirmed
+#   404    - Submission not found
+DELETE {{base_url}}/api/submissions/{{submission_id}}
+Authorization: Bearer {{auth_token}}
+
+###
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PAYMENTS
+# ═══════════════════════════════════════════════════════════════════════════════
+
+### List All Payments [🔒 Auth Required]
+# @name getAllPayments
+# Retrieves payout logs and financial history. Scoped strictly to the authenticated user.
+#
+# Responses:
+#   200 OK - Returns array of payment objects
+#   401    - Unauthorized
+GET {{base_url}}/api/payments
+Accept: application/json
+Authorization: Bearer {{auth_token}}
+
+###

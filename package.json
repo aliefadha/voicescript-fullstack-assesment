@@ -1,0 +1,33 @@
+{
+  "name": "voicescript-fullstack-assesment",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "check-types": "turbo check-types",
+    "dev:web": "turbo -F web dev",
+    "dev:server": "turbo -F server dev",
+    "db:push": "turbo -F @voicescript-fullstack-assesment/db db:push",
+    "db:studio": "turbo -F @voicescript-fullstack-assesment/db db:studio",
+    "db:generate": "turbo -F @voicescript-fullstack-assesment/db db:generate",
+    "db:migrate": "turbo -F @voicescript-fullstack-assesment/db db:migrate",
+    "db:seed": "npm run seed --workspace=apps/server"
+  },
+  "dependencies": {
+    "@voicescript-fullstack-assesment/env": "*",
+    "dotenv": "^17.2.2",
+    "zod": "^4.1.13"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.14",
+    "@voicescript-fullstack-assesment/config": "*",
+    "turbo": "^2.8.12",
+    "typescript": "^6"
+  },
+  "packageManager": "npm@11.10.0"
+}

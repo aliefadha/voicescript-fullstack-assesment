@@ -1,0 +1,3 @@
+{
+  "extends": "@voicescript-fullstack-assesment/config/tsconfig.base.json"
+}
